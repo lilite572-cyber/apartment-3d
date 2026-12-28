@@ -41,9 +41,9 @@ const patch = (mat, room) => { const [x0, z0, x1, z1] = ROOMS[room].box, U = { u
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vB, vWP; uniform vec3 bMin,bMax,bPos; uniform vec2 uAvg; uniform float uMix;`)
       .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replace('reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );', `reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );
         { vec3 r=reflectVec+1e-5, P=clamp(vWP,bMin+.01,bMax-.01); vec3 a=(bMax-P)/r,b=(bMin-P)/r,m=max(a,b); float t=min(min(m.x,m.y),m.z); reflectVec=P+r*t-bPos; }`))
-      .replace('#include <lights_fragment_begin>', room === 'living' || room === 'balcony' ? '#include <lights_fragment_begin>' : '#include <lights_fragment_begin>\nreflectedLight.directDiffuse=vec3(0.); reflectedLight.directSpecular=vec3(0.);') // солнце с запада туда не попадает
+      .replace('#include <lights_fragment_begin>', room === 'balcony' ? '#include <lights_fragment_begin>' : room === 'living' ? '#include <lights_fragment_begin>\n{ float k=step(vWP.y,2.36)*step(vWP.x,5.3); reflectedLight.directDiffuse*=k; reflectedLight.directSpecular*=k; }' : '#include <lights_fragment_begin>\nreflectedLight.directDiffuse=vec3(0.); reflectedLight.directSpecular=vec3(0.);') // солнце с запада туда не попадает
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\nirradiance=vB*PI; { float l=dot(vB,vec3(.3,.5,.2)), o=clamp(l/(.55*mix(uAvg.x,uAvg.y,uMix)),0.,1.); radiance*=mix(.12,1.,o); }`); };
-  mat.customProgramCacheKey = () => 'baked' + (room === 'living' || room === 'balcony'); };
+  mat.customProgramCacheKey = () => 'baked' + (room === 'living' ? 1 : room === 'balcony' ? 2 : 0); };
 const probePos = r => { const [a, b, c, d] = ROOMS[r].box; return r === 'hall' ? new THREE.Vector3(8.2, 1.4, 3.1) : r === 'kitchen' ? new THREE.Vector3(11.0, 1.35, 1.05) : new THREE.Vector3((a + c) / 2, 1.4, (b + d) / 2); };
 const mirrors = []; let offset = 0;
 for (const g of built.groups) {
@@ -52,6 +52,9 @@ for (const g of built.groups) {
   let mat;
   if (m.flat) mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...m.a) });
   else if (m.glass) mat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .03, transparent: true, opacity: .09, side: THREE.DoubleSide, depthWrite: false });
+  else if (g.mat === 'shade') { mat = new THREE.ShaderMaterial({ uniforms: { color: { value: new THREE.Color() } }, side: THREE.DoubleSide, // рисовая бумага: светлее в центре, видны рёбра
+    vertexShader: 'varying vec3 vN,vE; varying float vY; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); vN=normalMatrix*normal; vE=-p.xyz; vY=position.y; gl_Position=projectionMatrix*p; }',
+    fragmentShader: 'uniform vec3 color; varying vec3 vN,vE; varying float vY; void main(){ float d=abs(dot(normalize(vN),normalize(vE))); float r=abs(fract(vY*42.)-.5)*2.; vec3 c=color*mix(.42,1.08,pow(d,.8))*(1.-.16*smoothstep(.72,1.,r)); c*=mix(vec3(1.,.86,.68),vec3(1.),d); gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }); mat.color = mat.uniforms.color.value; mat.userData.emit = m; }
   else if (m.emit) { mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }); mat.userData.emit = m; }
   else { mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(...m.a), roughness: m.r, metalness: m.m || 0, side: m.ds ? THREE.DoubleSide : THREE.FrontSide });
     const t = tex[g.mat]; if (t) { mat.color.set(0xffffff); const mk = x => { const c = x.clone(); c.repeat.set(...t.rep); return c; }; mat.map = t.map; mat.map.repeat.set(...t.rep); if (t.normal) { mat.normalMap = t.normal; t.normal.repeat.set(...t.rep); mat.normalScale.setScalar(t.bump); } }
@@ -59,17 +62,16 @@ for (const g of built.groups) {
   const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = !m.pass && !m.flat; mesh.receiveShadow = !m.flat && !m.emit && !m.glass; mesh.userData = { room: g.room, mat: g.mat }; if (m.glass) { mesh.renderOrder = 3; (roomMats[g.room] ||= []).push(mat); } if (m.op) mesh.renderOrder = 4; allMats.push(mat); (g.layer === 'ceil' ? ceil : main).add(mesh); offset += n; g.p = g.n = g.uv = g.c = null;
 }
 // зеркала
-const addMirror = (w, h, x, y, z, ry) => { const r = new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: small ? 512 : 1024, textureHeight: small ? 512 : 1024, clipBias: .002, color: 0xd6dad8, multisample: 4 }); r.position.set(x, y, z); r.rotation.y = ry; mirrors.push(r); main.add(r); };
-addMirror(.82, .85, 7.91, 1.625, .0235, 0); addMirror(.479, 2.634, 8.8765, 1.378, 4.071, -Math.PI / 2);
+for (const q of built.mirrors) { const g = q.round ? new THREE.CircleGeometry(q.w / 2, 64) : new THREE.PlaneGeometry(q.w, q.h), k = small ? 512 : 1024, a = q.h / q.w, r = new Reflector(g, { textureWidth: a > 1 ? k : k, textureHeight: Math.round(k * Math.min(1.5, Math.max(.6, a))), clipBias: .002, color: 0xd6d8d4, multisample: 4 }); r.position.set(q.x, q.y, q.z); r.rotation.y = q.ry; mirrors.push(r); main.add(r); }
 
 const sun = new THREE.DirectionalLight(new THREE.Color(...SUN.col), SUN.E), sd = new THREE.Vector3(...SUN.dir).normalize(); sun.position.set(3, .5, 1.6).addScaledVector(sd, 25); sun.target.position.set(3, .5, 1.6); sun.castShadow = true; sun.shadow.mapSize.setScalar(small ? 2048 : 4096); Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 5, bottom: -4, near: 1, far: 50 }); sun.shadow.bias = -.0004; sun.shadow.normalBias = .012; sun.shadow.radius = 2.5; scene.add(sun, sun.target);
 
 // ── время суток, отражения
 let eve = 0; const cache = {}, pm = new THREE.PMREMGenerator(renderer);
-const EXPO = { living: [1.9, 1.2], kitchen: [1.9, .85], bed: [1.8, 1.4], hall: [1.0, 1.5], bath: [1.25, 1.35], balcony: [.42, 1.5], plan: [.95, 1.15] };
+const EXPO = { living: [1.9, 1.0], kitchen: [1.9, .85], bed: [1.8, .95], hall: [1.15, 1.3], bath: [1.6, 1.5], balcony: [.42, 1.5], plan: [.95, 1.15] };
 function setTime(e) {
   eve = e; mix.value = e; skyU.eve.value = e; sun.intensity = e ? 0 : SUN.E; sun.visible = !e;
-  for (const m of allMats) if (m.userData.emit) { const { a, emit } = m.userData.emit, k = (e ? 5.5 : 3.2) * emit; m.color.setRGB(a[0] * k, a[1] * k, a[2] * k); }
+  for (const m of allMats) if (m.userData.emit) { const { a, emit } = m.userData.emit, k = (e ? 5.5 : emit < 1 ? 1.5 : 3.2) * emit; m.color.setRGB(a[0] * k, a[1] * k, a[2] * k); }
   if (!cache[e]) { cache[e] = {}; const cv = ceil.visible, pl = skyU.plan.value; ceil.visible = true; skyU.plan.value = 0; mirrors.forEach(m => m.visible = false); for (const ms of Object.values(roomMats)) for (const m of ms) m.envMap = null;
     for (let pass = 0; pass < 2; pass++) { const got = {}; for (const r of Object.keys(ROOMS)) { const rt = new THREE.WebGLCubeRenderTarget(small ? 128 : 256, { type: THREE.HalfFloatType }), cc = new THREE.CubeCamera(.05, 200, rt); cc.position.copy(probePos(r)); scene.add(cc); cc.update(renderer, scene); scene.remove(cc); got[r] = pm.fromCubemap(rt.texture).texture; rt.dispose(); } for (const [r, ms] of Object.entries(roomMats)) for (const m of ms) { m.envMap = got[r]; m.needsUpdate = true; } cache[e] = got; }
     ceil.visible = cv; skyU.plan.value = pl; mirrors.forEach(m => m.visible = true); }
@@ -77,7 +79,7 @@ function setTime(e) {
   document.body.classList.toggle('eve', !!e); dirty = 3;
 }
 // ── камеры
-const VIEWS = { living: [[5.25, 1.5, 2.72], [1.7, .95, .75]], living2: [[.55, 1.5, .5], [4.6, 1.0, 2.6]], kitchen: [[12.3, 1.55, 3.0], [10.6, 1.12, .3]], bed: [[13.0, 1.55, 2.35], [15.9, .85, .9]], hall: [[7.85, 1.55, 5.95], [8.45, 1.15, 2.4]], bath: [[8.2, 1.6, 2.35], [7.75, 1.0, .3]], balcony: [[-.6, 1.55, 2.45], [-1.2, 1.35, .6]] };
+const VIEWS = { living: [[5.25, 1.5, 2.72], [1.7, .95, .75]], living2: [[.55, 1.5, .5], [4.6, 1.0, 2.6]], kitchen: [[12.3, 1.55, 3.0], [10.6, 1.12, .3]], bed: [[13.5, 1.6, 2.6], [16.4, .85, 1.35]], bed2: [[16.0, 1.55, 2.4], [12.9, 1.35, 1.1]], hall: [[8.75, 1.55, 3.0], [7.6, 1.3, 4.6]], hall2: [[7.95, 1.55, 3.3], [9.0, 1.0, 5.5]], bath: [[8.38, 1.6, 2.2], [7.7, .85, .3]], balcony: [[-.6, 1.55, 2.45], [-1.2, 1.35, .6]] };
 let mode = 'plan', dirty = 3, yaw = 0, pitch = 0, target = null, tween = null, expo = 1, cur = 'plan';
 const orbit = new OrbitControls(camera, renderer.domElement); orbit.enableDamping = true; orbit.maxPolarAngle = 1.25; orbit.minDistance = 4; orbit.maxDistance = 40; orbit.addEventListener('change', () => dirty = 2);
 const roomAt = (x, z) => { for (const [k, r] of Object.entries(ROOMS)) { const [a, b, c, d] = r.box; if (k !== 'hall' && x >= a && x <= c && z >= b && z <= d) return k; } return 'hall'; };

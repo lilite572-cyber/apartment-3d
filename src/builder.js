@@ -3,7 +3,7 @@ import { Matrix4, Vector3 } from 'three';
 // порядок вершин обязан совпадать, иначе запечённый свет ляжет не туда.
 const V = () => new Vector3();
 export class Builder {
-  constructor() { this.groups = new Map(); this.solids = []; this.m = null; this.room = 'living'; this.layer = 'main'; }
+  constructor() { this.groups = new Map(); this.solids = []; this.mirrors = []; this.m = null; this.room = 'living'; this.layer = 'main'; }
   at(x, y, z, rotY, fn) {
     const old = this.m, m = new Matrix4().makeRotationY(rotY).setPosition(x, y, z);
     this.m = old ? old.clone().multiply(m) : m; fn(); this.m = old;

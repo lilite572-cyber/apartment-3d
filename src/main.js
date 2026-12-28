@@ -79,7 +79,7 @@ function setTime(e) {
   document.body.classList.toggle('eve', !!e); dirty = 3;
 }
 // ── камеры
-const VIEWS = { living: [[5.25, 1.5, 2.72], [1.7, .95, .75]], living2: [[.55, 1.5, .5], [4.6, 1.0, 2.6]], kitchen: [[12.3, 1.55, 3.0], [10.6, 1.12, .3]], bed: [[13.5, 1.6, 2.6], [16.4, .85, 1.35]], bed2: [[16.0, 1.55, 2.4], [12.9, 1.35, 1.1]], hall: [[8.75, 1.55, 3.0], [7.6, 1.3, 4.6]], hall2: [[7.95, 1.55, 3.3], [9.0, 1.0, 5.5]], bath: [[7.72, 1.62, 2.1], [8.5, .85, .55]], bath2: [[8.6, 1.6, 1.75], [7.2, .8, .5]], balcony: [[-.6, 1.55, 2.45], [-1.2, 1.35, .6]] };
+const VIEWS = { living: [[5.25, 1.5, 2.72], [1.7, .95, .75]], living2: [[.55, 1.5, .5], [4.6, 1.0, 2.6]], kitchen: [[12.3, 1.55, 3.0], [10.6, 1.12, .3]], bed: [[13.5, 1.6, 2.6], [16.4, .85, 1.35]], bed2: [[16.0, 1.55, 2.4], [12.9, 1.35, 1.1]], hall: [[8.75, 1.55, 3.0], [7.6, 1.3, 4.6]], hall2: [[7.95, 1.55, 3.3], [9.0, 1.0, 5.5]], bath: [[7.72, 1.62, 1.98], [8.6, .85, .7]], bath2: [[8.6, 1.6, 1.75], [7.2, .8, .5]], balcony: [[-.6, 1.55, 2.45], [-1.2, 1.35, .6]] };
 let mode = 'plan', dirty = 3, yaw = 0, pitch = 0, target = null, tween = null, expo = 1, cur = 'plan';
 const orbit = new OrbitControls(camera, renderer.domElement); orbit.enableDamping = true; orbit.maxPolarAngle = 1.25; orbit.minDistance = 4; orbit.maxDistance = 40; orbit.addEventListener('change', () => dirty = 2);
 const roomAt = (x, z) => { for (const [k, r] of Object.entries(ROOMS)) { const [a, b, c, d] = r.box; if (k !== 'hall' && x >= a && x <= c && z >= b && z <= d) return k; } return 'hall'; };

@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Квартира в 3D</title></head>
+<body><div id="view"></div><div id="labels"></div>
+<div id="hint">Тяните, чтобы осмотреться. Нажмите на пол, чтобы подойти, или ходите клавишами W A S D.</div>
+<div id="top"><div class="set"><button id="sock" aria-pressed="false" hidden>Розетки</button><button id="time">День</button></div></div>
+<div id="legend" hidden><ol></ol><p>Размеры в мм. Жёлтые точки предварительные: уточнить по моделям техники.</p></div>
+<nav id="bar"><div class="set"><button data-v="plan">Вся квартира</button><button data-v="living">Гостиная</button><button data-v="kitchen">Кухня</button><button data-v="bed">Спальня</button><button data-v="hall">Прихожая</button><button data-v="bath">Санузел</button><button data-v="balcony">Лоджия</button></div></nav>
+<div id="load">Загружаю квартиру…</div>
+<script>addEventListener('unhandledrejection',e=>{const l=document.getElementById('load');if(l)l.textContent='Не удалось открыть 3D: '+(e.reason?.message||e.reason)});addEventListener('error',e=>{const l=document.getElementById('load');if(l&&e.message)l.textContent='Не удалось открыть 3D: '+e.message})</script>
+<script type="module" src="/src/main.js"></script></body></html>

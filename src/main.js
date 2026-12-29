@@ -68,7 +68,7 @@ const sun = new THREE.DirectionalLight(new THREE.Color(...SUN.col), SUN.E), sd =
 
 // ── время суток, отражения
 let eve = 0; const cache = {}, pm = new THREE.PMREMGenerator(renderer);
-const EXPO = { living: [1.9, 1.0], kitchen: [1.9, .85], bed: [1.8, .95], hall: [1.15, 1.3], bath: [1.6, 1.5], balcony: [.42, 1.5], plan: [.95, 1.15] };
+const EXPO = { living: [1.9, 1.0], kitchen: [1.9, .85], bed: [1.8, .95], hall: [1.0, 1.1], bath: [1.4, 1.25], balcony: [.42, 1.5], plan: [.95, 1.15] };
 function setTime(e) {
   eve = e; mix.value = e; skyU.eve.value = e; sun.intensity = e ? 0 : SUN.E; sun.visible = !e;
   for (const m of allMats) if (m.userData.emit) { const { a, emit } = m.userData.emit, k = (e ? 5.5 : emit < 1 ? 1.5 : 3.2) * emit; m.color.setRGB(a[0] * k, a[1] * k, a[2] * k); }

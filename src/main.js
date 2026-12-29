@@ -80,7 +80,7 @@ function setTime(e) {
 }
 // ── камеры
 const VIEWS = { living: [[5.25, 1.5, 2.72], [1.7, .95, .75]], living2: [[.55, 1.5, .5], [4.6, 1.0, 2.6]], kitchen: [[12.3, 1.55, 3.0], [10.6, 1.12, .3]], bed: [[13.78, 1.6, 2.65], [16.4, .85, 1.35]], bed2: [[16.0, 1.55, 2.4], [12.9, 1.35, 1.1]], hall: [[8.75, 1.55, 3.0], [7.6, 1.3, 4.6]], hall2: [[7.95, 1.55, 3.3], [9.0, 1.0, 5.5]], bath: [[7.3, 1.6, 1.6], [9.2, .8, .7]], bath2: [[8.6, 1.6, 1.75], [7.2, .8, .5]], balcony: [[-.6, 1.55, 2.45], [-1.2, 1.35, .6]] };
-let mode = 'plan', dirty = 3, yaw = 0, pitch = 0, target = null, tween = null, expo = 1, cur = 'plan';
+let hintOff = false, mode = 'plan', dirty = 3, yaw = 0, pitch = 0, target = null, tween = null, expo = 1, cur = 'plan';
 const orbit = new OrbitControls(camera, renderer.domElement); orbit.enableDamping = true; orbit.maxPolarAngle = 1.25; orbit.minDistance = 4; orbit.maxDistance = 40; orbit.addEventListener('change', () => dirty = 2);
 const roomAt = (x, z) => { for (const [k, r] of Object.entries(ROOMS)) { const [a, b, c, d] = r.box; if (k !== 'hall' && x >= a && x <= c && z >= b && z <= d) return k; } return 'hall'; };
 function look(p, t) { const d = new THREE.Vector3(...t).sub(new THREE.Vector3(...p)); yaw = Math.atan2(-d.x, -d.z); pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); }
@@ -89,7 +89,7 @@ function go(k) {
   cur = k; target = null; tween = null; const plan = k === 'plan'; mode = plan ? 'plan' : 'walk'; ceil.visible = !plan; skyU.plan.value = plan ? 1 : 0; orbit.enabled = plan; fit();
   if (plan) { const asp = W() / Hh(), d = asp > 1 ? Math.max(17.5, 34 / asp) : Math.min(39, 19 / asp); orbit.target.set(8.1, 0, asp > 1 ? 2.3 : 2.8); camera.position.set(8.1, d * .95, 2.3 + d * .34); if (asp < 1) { orbit.target.set(8, 0, 2.6); camera.position.set(8 + .1, d * .99, 2.8); camera.up.set(1, 0, 0); } else camera.up.set(0, 1, 0); orbit.update(); }
   else { camera.up.set(0, 1, 0); const [p, t] = VIEWS[k]; camera.position.set(...p); look(p, t); expo = EXPO[roomAt(p[0], p[2])][eve]; }
-  document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === k)); $('#hint').hidden = plan; $('#sock').hidden = !(k === 'kitchen'); if (k !== 'kitchen') setSock(false); dirty = 3;
+  document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === k)); $('#hint').hidden = plan || hintOff; $('#works').href = 'stroiteli.html' + (plan ? '' : '#' + cur); $('#sock').hidden = !(k === 'kitchen'); if (k !== 'kitchen') setSock(false); dirty = 3;
 }
 // ── прогулка
 const okAt = (x, z) => { const r = .16; const ins = WALK.some(([a, b, c, d]) => x >= a + r && x <= c - r && z >= b + r && z <= d - r); return ins && !built.solids.some(([a, b, c, d]) => x > a - .1 && x < c + .1 && z > b - .1 && z < d + .1); };
@@ -99,7 +99,7 @@ addEventListener('keydown', e => { if (map[e.code] && mode === 'walk') { keys.ad
 const el = renderer.domElement; let drag = null; const ray = new THREE.Raycaster();
 el.addEventListener('pointerdown', e => { if (mode !== 'walk' || drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, m: 0 }; el.setPointerCapture(e.pointerId); });
 el.addEventListener('pointermove', e => { if (!drag || drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.m += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; const k = coarse ? .0052 : .0034; yaw += dx * k; pitch = Math.max(-1.3, Math.min(1.3, pitch + dy * k)); dirty = 2; });
-const up = e => { if (!drag || drag.id !== e.pointerId) return; const tap = drag.m < 7 && e.type === 'pointerup'; drag = null; if (!tap) return; ray.setFromCamera(new THREE.Vector2(e.clientX / W() * 2 - 1, 1 - e.clientY / Hh() * 2), camera); const d = ray.ray.direction, o = ray.ray.origin; if (d.y < -.05) { const t = -o.y / d.y; target = { x: o.x + d.x * Math.min(t, 6), z: o.z + d.z * Math.min(t, 6) }; } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+const up = e => { if (!drag || drag.id !== e.pointerId) return; if (coarse) { hintOff = true; $('#hint').hidden = true; } const tap = drag.m < 7 && e.type === 'pointerup'; drag = null; if (!tap) return; ray.setFromCamera(new THREE.Vector2(e.clientX / W() * 2 - 1, 1 - e.clientY / Hh() * 2), camera); const d = ray.ray.direction, o = ray.ray.origin; if (d.y < -.05) { const t = -o.y / d.y; target = { x: o.x + d.x * Math.min(t, 6), z: o.z + d.z * Math.min(t, 6) }; } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
 
 // ── подписи
 const labels = []; const lab = (html, p, cls, on) => { const n = document.createElement('div'); n.className = 'lab ' + cls; n.innerHTML = html; $('#labels').append(n); labels.push({ n, p: new THREE.Vector3(...p), on }); };

@@ -35,14 +35,17 @@ export function buildScene() {
     const [x0, z0, x1, z1] = ROOMS[room].box; R(room);
     b.plane(w.n || wall, 'z', z0, 1, x0, x1, 0, H, w.hn); b.plane(w.s || wall, 'z', z1, -1, x0, x1, 0, H, w.hs);
     b.plane(w.w || wall, 'x', x0, 1, z0, z1, 0, H, w.hw); b.plane(w.e || wall, 'x', x1, -1, z0, z1, 0, H, w.he);
-    b.plane(floor, 'y', 0, 1, x0, x1, z0, z1, [], .05); R(room, 'ceil'); b.plane('ceil', 'y', H, -1, x0, x1, z0, z1, [], .09); R(room);
+    b.plane(floor, 'y', 0, 1, x0, x1, z0, z1, [], .05); R(room, 'ceil'); b.plane('ceil', 'y', H, -1, x0, x1, z0, z1, w.hc, .09); R(room);
   };
   const wB = [.55, 1.78, .85, 2.35], dB = [1.78, 2.55, 0, 2.35];
   shell('balcony', 'concrete', 'stone', { hw: [[.45, 2.55, .9, 2.4]], he: [wB, dB] });
-  shell('living', 'wall', 'oak', { hw: [wB, dB], he: [[2.1, 3, 0, 2.1]] });
+  shell('living', 'wall', 'oak', { hc: [[0, .28, 0, 3.16]], hw: [wB, dB], he: [[2.1, 3, 0, 2.1]] });
   shell('bath', 'stoneW', 'stoneW', { hs: [[7.7, 8.58, 0, 2.1]] });
   shell('kitchen', 'wall', 'stone', { hw: [[2.28, 3.18, 0, 2.3]], he: [[1.75, 2.65, 0, 2.1]] });
-  shell('bed', 'wall', 'oak', { n: 'lime', hw: [[1.75, 2.65, 0, 2.1]], he: [[.52, 2.62, .85, 2.35]] });
+  shell('bed', 'wall', 'oak', { hc: [[17.14, 17.34, 0, 3.17]], n: 'lime', hw: [[1.75, 2.65, 0, 2.1]], he: [[.52, 2.62, .85, 2.35]] });
+  // ниши скрытых карнизов: 100 мм вверх от потолка, от стены до стены; рельс внутри
+  const pelmet = (room, x0, x1, z1, rails) => { const T = H + .1; R(room, 'ceil'); b.plane('ceil', 'y', T, -1, x0, x1, 0, z1, [], .06); b.plane('ceil', 'x', x0, 1, 0, z1, H, T, [], .06); b.plane('ceil', 'x', x1, -1, 0, z1, H, T, [], .06); b.plane('ceil', 'z', 0, 1, x0, x1, H, T, [], .06); b.plane('ceil', 'z', z1, -1, x0, x1, H, T, [], .06); for (const x of rails) b.box('white', x - .012, T - .016, .01, x + .012, T - .001, z1 - .01, .002, { cell: .2 }); R(room); };
+  pelmet('living', 0, .28, 3.16, [.12, .21]); pelmet('bed', 17.14, 17.34, 3.17, [17.215]);
   R('hall');
   b.plane('wall', 'z', 1.95, 1, 6.5, 9.48, 0, H, [[7.7, 8.58, 0, 2.1]]); b.plane('wall', 'x', 6.5, 1, 1.95, 3.16, 0, H, [[2.1, 3, 0, 2.1]]);
   b.plane('wall', 'z', 3.16, -1, 6.5, 7.58, 0, H); b.plane('wall', 'x', 7.58, 1, 3.16, 6.16, 0, H, [], .04);
@@ -63,6 +66,11 @@ export function buildScene() {
   b.plane('cut', 'y', H + .002, 1, X0, X1, Z0, Z1, rr, 9); b.plane('cut', 'y', H + .002, 1, 7.28, 9.78, Z1, 6.46, rr, 9);
   b.plane('ext', 'y', -.2, -1, X0, X1, Z0, Z1, [], 1); b.plane('ext', 'y', -.2, -1, 7.28, 9.78, Z1, 6.46, [], 1);
   for (const q of [[9.13, 9.48, 0, .7], [9.78, 10.38, 2.105, 2.18], [8.88, 9.48, 3.27, 3.33]]) b.plane('cut', 'y', H + .002, 1, ...q, [], 9);
+  // защитные уголки 25×25 мм на внешних углах; (sx, sz) — куда угол смотрит
+  const guard = (room, x, z, sx, sz, y0, y1) => { R(room); const t = .0025, w = .025, B = (a, c, d, e) => b.box('trim', Math.min(a, c), y0, Math.min(d, e), Math.max(a, c), y1, Math.max(d, e), .001, { cell: .15 }); B(x, x + sx * t, z + sz * t, z - sz * w); B(x + sx * t, x - sx * w, z, z + sz * t); };
+  guard('hall', 7.58, 3.16, 1, -1, .08, H - .001);
+  for (const [z, q] of [[2.28, 1], [3.18, -1]]) { guard('hall', 9.48, z, -1, q, .001, 2.3); guard('kitchen', 9.78, z, 1, q, .001, 2.3); }
+  guard('bed', 17.34, .52, -1, 1, .851, 2.35); guard('bed', 17.34, 2.62, -1, -1, .851, 2.35); guard('living', 0, .55, 1, 1, .851, 2.35); guard('living', 0, 2.55, 1, -1, .001, 2.35);
   // плинтусы
   const base = (room, segs) => { R(room); for (const [ax, c, s, a0, a1] of segs) ax === 'x' ? b.box('trim', Math.min(c, c + s * .014), 0, a0, Math.max(c, c + s * .014), .08, a1, .003, { cell: .2 }) : b.box('trim', a0, 0, Math.min(c, c + s * .014), a1, .08, Math.max(c, c + s * .014), .003, { cell: .2 }); };
   base('living', [['z', 0, 1, 0, 5.78], ['z', 3.16, -1, 0, 6.38], ['x', 0, 1, 0, 1.78], ['x', 0, 1, 2.55, 3.16], ['x', 6.38, -1, 1.9, 2.1], ['x', 6.38, -1, 3, 3.16]]);
@@ -84,8 +92,10 @@ export function buildScene() {
   R('bed'); { const z0 = 1.0, z1 = 1.87; b.box('woodL', 12.632, .01, z1 - .05, 12.668, 2.1, z1, .003); b.box('woodL', 12.632, .01, z0, 12.668, .09, z1 - .05, .002); b.box('woodL', 12.632, 2.02, z0, 12.668, 2.1, z1 - .05, .002); b.box('paper', 12.644, .09, z0, 12.656, 2.02, z1 - .05, 0); for (const y of [.55, 1.05, 1.55]) b.box('woodL', 12.638, y - .009, z0, 12.662, y + .009, z1 - .05, .001); }
   // шторы: волнистое полотно вдоль z
   const drape = (mat, x, z0, z1, y0, y1, amp, waves, ph = 0) => { const n = Math.round(waves * 10); b.grid(mat, n, 14, (i, j) => { const u = i / n, v = j / 14, a = u * waves * 6.2832 + ph, A = amp * (.65 + .35 * (1 - v)), z = z0 + (z1 - z0) * u, dx = A * Math.cos(a) * waves * 6.2832 / (z1 - z0), l = Math.hypot(1, dx); return { p: [x + A * Math.sin(a) + .006 * Math.sin(a * .37 + v * 3), y0 + (y1 - y0) * v, z], n: [1 / l, 0, -dx / l], uv: [u * (z1 - z0) * 1.6, v * (y1 - y0)] }; }); };
-  R('living'); drape('sheer', .12, .42, .98, .02, 2.66, .024, 9); drape('sheer', .12, 2.28, 2.72, .02, 2.66, .024, 7); drape('curtain', .21, .03, .5, .015, 2.66, .04, 5); drape('curtain', .21, 2.62, 3.13, .015, 2.66, .04, 5, 1);
-  R('bed'); b.box('linen', 17.285, 2.0, .5, 17.31, 2.44, 2.64, .004); for (const y of [2.0, 2.09, 2.18]) b.box('linen', 17.27, y, .5, 17.315, y + .075, 2.64, .015);
+  R('living'); drape('sheer', .12, .42, .98, .02, 2.78, .024, 9); drape('sheer', .12, 2.28, 2.72, .02, 2.78, .024, 7); drape('curtain', .21, .03, .5, .015, 2.78, .04, 5); drape('curtain', .21, 2.62, 3.13, .015, 2.78, .04, 5, 1);
+  // спальня: портьеры по бокам окна, в той же нише рулонная штора до подоконника (стол не даёт сдвинуть портьеры)
+  R('bed'); drape('curtain', 17.215, .03, .44, .015, 2.78, .034, 5); drape('curtain', 17.215, 2.7, 3.14, .015, 2.78, .034, 5, 1);
+  b.box('linen', 17.298, 2.2, .46, 17.301, 2.79, 2.68, 0); b.box('trim', 17.292, 2.185, .46, 17.307, 2.205, 2.68, .003, { cell: .2 });
   // ───────── помощники мебели
   const handleV = (mat, x, y0, y1, z, nx, nz) => b.box(mat, x - (nx ? .012 : .006), y0, z - (nz ? .012 : .006), x + (nx ? .012 : .006), y1, z + (nz ? .012 : .006), .003, { cell: .5 });
   const plant = (x, y, z, h, s, n) => { for (let k = 0; k < n; k++) { const a = k * 2.399 + rnd() * .4, t = (k + 1) / n, y0 = y + h * (.25 + .55 * t) * (.8 + rnd() * .3), out = s * (.35 + .5 * (1 - t) + rnd() * .15), lw = s * (.2 + .08 * rnd()), ll = s * (.75 + .3 * rnd()), ca = Math.cos(a), sa = Math.sin(a), bx = x + ca * out * .45, bz = z + sa * out * .45;
@@ -194,7 +204,9 @@ export function buildScene() {
     b.box('dark', bx - .6, 0, .3, bx + .6, .12, 1.85, .004); b.box('woodL', bx - w - .06, .12, .05, bx + w + .06, .24, 2.12, .008, { rot: 1 });
     b.box('linen', bx - w, .235, .06, bx + w, .46, 2.05, .06, { cell: .1 }); b.box('linen', bx - w - .025, .3, .66, bx + w + .025, .515, 2.08, .06, { cell: .055, puff: .025 }); b.box('linen', bx - w - .03, .44, .6, bx + w + .03, .545, .86, .045, { cell: .06, puff: .01 }); b.box('sofa', bx - w - .035, .28, 1.4, bx + w + .035, .547, 1.95, .055, { cell: .055, puff: .014 });
     for (const q of [-1, 1]) { pillow('linen', bx + q * .4, .44, .24, .68, .48, .19, 0, -.5); pillow('sofa', bx + q * .36, .46, .40, .5, .42, .17, q * .08, -.62); } pillow('olive', bx, .47, .52, .5, .28, .13, 0, -.7);
-    for (const [x0, x1, d] of [[13.76, 14.0, .34], [15.72, 16.06, .38]]) { b.solid(x0, 0, x1, d); b.box('woodL', x0, .3, .046, x1, .46, d, .004, { rot: 1 }); b.box('carcass', x0 + .01, .378, d - .002, x1 - .01, .382, d + .001, 0); const x = (x0 + x1) / 2; lantern(x, .58, .2, .085, .1); b.cyl('dark', x, .46, .2, .05, .478, 20); L(x, .7, .2, .06, 0, .45, -1); L(x, .56, .3, .07, 0, .35, 0); }
+    // у шкафа вместо тумбочки полка 150 мм и подвесной светильник: дверцам ничего не мешает
+    b.box('woodL', 13.76, .5, .046, 13.985, .525, .196, .003, { rot: 1 }); b.cyl('ceramic', 13.83, .525, .12, .03, .6, 20); { const x = 13.9, z = .15; b.tube('dark', [[x, 1.27, .03], [x, 1.27, z], [x, 1.19, z]], .005, 6); lantern(x, 1.1, z, .075, .09); L(x, 1.22, z, .06, 0, .4, -1); L(x, .98, z, .06, 0, .4); }
+    for (const [x0, x1, d] of [[15.72, 16.06, .38]]) { b.solid(x0, 0, x1, d); b.box('woodL', x0, .3, .046, x1, .46, d, .004, { rot: 1 }); b.box('carcass', x0 + .01, .378, d - .002, x1 - .01, .382, d + .001, 0); const x = (x0 + x1) / 2; lantern(x, .58, .2, .085, .1); b.cyl('dark', x, .46, .2, .05, .478, 20); L(x, .7, .2, .06, 0, .45, -1); L(x, .56, .3, .07, 0, .35, 0); }
     // рабочее место у окна
     b.solid(16.74, .5, 17.3, 1.8); b.box('woodL', 16.74, .72, .5, 17.27, .75, 1.8, .004); for (const z of [.54, 1.74]) { b.box('woodL', 16.78, 0, z, 16.82, .72, z + .035, .003); b.box('woodL', 17.19, 0, z, 17.23, .72, z + .035, .003); b.box('woodL', 16.82, .62, z + .004, 17.19, .67, z + .031, .002); }
     b.box('steel', 16.87, .75, .98, 17.09, .765, 1.30, .004); b.at(17.09, .76, 1.14, 0, () => { b.box('black', 0, .0, -.16, .008, .21, .16, .002); b.box('screen', -.002, .008, -.152, .001, .202, .152, 0); }); books(17.1, .75, 1.6, 3, .2, .14); vase('pot', 17.08, .75, .66, .2); b.cyl('ceramic', 16.9, .75, 1.48, .036, .83, 20);
@@ -204,7 +216,7 @@ export function buildScene() {
     b.box('woodL', 15.95, .76, 3.15, 17.0, .775, 3.168, .001); const mx = 16.475, my = 1.28; b.at(mx, my, 3.168, Math.PI, () => { b.grid('led', 56, 1, (i, j) => { const t = i / 56 * 6.28318530718, q = j ? .325 : .29; return { p: [Math.cos(t) * q, Math.sin(t) * q, .02], n: [0, 0, 1], uv: [0, 0] }; }); }); mirror(.62, .62, mx, my, 3.142, Math.PI, 1); for (let k = 0; k < 8; k++) L(mx + Math.cos(k * .7854) * .31, my + Math.sin(k * .7854) * .31, 3.12, .02, .018, .06, 0, [1, .88, .74], 3);
     b.box('woodL', 16.1, .76, 2.92, 16.32, .772, 3.08, .003); for (const [x, z, q, h] of [[16.15, 3.0, .022, .1], [16.21, 2.97, .018, .07], [16.27, 3.03, .025, .06]]) b.cyl(h > .08 ? 'dark' : 'ceramic', x, .772, z, q, .772 + h, 18); vase('ceramic', 16.86, .76, 3.02, .17);
     b.cyl('sofa', 16.475, .38, 2.45, .19, .45, 36); for (const a of [.8, 2.37, 3.94, 5.51]) b.tube('wood', [[16.475 + Math.cos(a) * .17, 0, 2.45 + Math.sin(a) * .17], [16.475 + Math.cos(a) * .13, .385, 2.45 + Math.sin(a) * .13]], .013);
-    pot('pot', 14.2, 0, 2.88, .17, .34); plant(14.2, .28, 2.88, .95, .36, 12); b.solid(13.95, 2.7, 14.45, 3.15); art('art2', 15.05, 1.5, 3.168, .7, .9, Math.PI);
+    art('art2', 15.05, 1.5, 3.168, .7, .9, Math.PI);
     b.layer = 'ceil'; b.cyl('dark', bx, H - .02, 1.45, .05, H, 24); b.tube('dark', [[bx, 2.5, 1.45], [bx, H - .01, 1.45]], .003, 5); lantern(bx, 2.3, 1.45, .3, .19); b.layer = 'main'; L(bx, 2.09, 1.45, .27, 0, 2.6); L(bx, 2.51, 1.45, .2, 0, 1.1, -1);
     for (const [x, z] of [[13.65, .9], [13.4, 2.3], [16.4, 1.1]]) spot(x, z, .12, .6);
   }

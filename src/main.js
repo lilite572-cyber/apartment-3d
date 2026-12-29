@@ -31,7 +31,7 @@ void main(){ vec3 v=normalize(d); float az=atan(v.z,v.x)/6.2831853+.5, el=v.y; f
 
 // ── сцена с запечённым светом
 const built = buildScene(), mix = { value: 0 }, sunOn = { value: 1 }, allMats = [], ceil = new THREE.Group(), main = new THREE.Group(), roomMats = {}; scene.add(main, ceil);
-const [bin] = await Promise.all([fetch(import.meta.env.BASE_URL + 'light.bin').then(r => { if (!r.ok) throw new Error('light.bin'); return r.arrayBuffer(); })]);
+const [bin] = await Promise.all([fetch(import.meta.env.BASE_URL + 'light.bin?v=' + meta.v).then(r => { if (!r.ok) throw new Error('light.bin'); return r.arrayBuffer(); })]);
 const u16 = new Uint16Array(bin), count = built.groups.reduce((a, g) => a + g.p.length / 3, 0); if (count !== meta.count || u16.length !== count * 6) throw new Error('Запечённый свет устарел: выполните npm run bake');
 const tex = makeTextures(renderer, MATS, small);
 

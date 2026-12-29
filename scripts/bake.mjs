@@ -1,5 +1,6 @@
 // Запекание рассеянного света: для каждой вершины собираем свет неба, солнца и ламп
 // с переотражениями (трассировка лучей). Результат — public/light.bin.
+import { createHash } from 'node:crypto';
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads';
 import { writeFileSync, mkdirSync } from 'node:fs'; import os from 'node:os';
 import { BufferGeometry, BufferAttribute, Ray, Vector3, DoubleSide } from 'three'; import { MeshBVH } from 'three-mesh-bvh';
@@ -40,6 +41,7 @@ if (isMainThread) {
   mkdirSync('public', { recursive: true }); writeFileSync('public/light.bin', Buffer.from(u.buffer));
   const avg = {}; for (const g of groups) { if (MATS[g.mat].nb || g.mat === 'concrete' || g.mat === 'carcass') continue; const a = avg[g.room] ||= [0, 0, 0], n = g.p.length / 3; for (let i = g.off; i < g.off + n; i++) { a[0] += O[i * 6 + 1]; a[1] += O[i * 6 + 4]; a[2]++; } }
   const meta = { count: NV, max: MAX, avg: Object.fromEntries(Object.entries(avg).map(([k, a]) => [k, [+(a[0] / a[2]).toFixed(4), +(a[1] / a[2]).toFixed(4)]])) };
+  meta.v = createHash('sha1').update(Buffer.from(u.buffer)).digest('hex').slice(0, 10); // чтобы браузер не взял старый свет из кэша
   writeFileSync('src/light-meta.json', JSON.stringify(meta, null, 1)); console.log(meta);
 } else {
   const { light, out, direct, sunB, bad, next } = workerData, Lt = new Float32Array(light), O = new Float32Array(out), D = new Float32Array(direct), S = new Float32Array(sunB), B = new Uint8Array(bad), N = new Int32Array(next);
